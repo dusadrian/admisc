@@ -31,6 +31,7 @@
     # y <- unlist(strsplit(x, split = ","))
     oldv <- newv <- NULL
     if (any(grepl(",|;", x) & grepl("\\{|\\[", x))) {
+        x <- gsub("[[:space:]]*([][{},;])[[:space:]]*", "\\1", x)
         curly <- grepl("\\{", x)
         squared <- grepl("\\[", x)
 

@@ -37,7 +37,6 @@
 
 
     factor <- unlist(lapply(data, is.factor))
-    declared <- unlist(lapply(data, function(x) inherits(x, "declared")))
 
     noflevels[pN][
         apply(
@@ -47,8 +46,8 @@
         )
     ] <- 2
 
-    if (any(factor | declared)) {
-        noflevels[factor | declared] <- pmin(noflevels[factor | declared], ulevels[factor | declared])
+    if (any(factor)) {
+        noflevels[factor] <- vapply(data[factor], nlevels, integer(1))
     }
 
     noflevels[noflevels == 1] <- 2

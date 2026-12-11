@@ -47,25 +47,20 @@
             if (!fuzzy.cc[i] & !anyNA(cc)) {
                 if (any(na.omit(cc) < 0)) {
                     hastime[i] <- TRUE
-                    cc[cc < 0] <- max(cc) + 1
+                    noflevels[i] <- max(noflevels[i], max(cc) + 2)
+                    cc[cc < 0] <- noflevels[i] - 1
                 }
             }
 
             if (declared[i]) {
-                ## TODO: decide what to do with multi-value columns that have only one or two values
-                ## (generally fewer values than the number of labels / theoretical categories)
-
-                # if (min(cc) != 0 && !fuzzy.cc[i]) {
-                #     # the data MUST begin with 0 and MUST be incremented by 1 for each level...!
-                #     cc <- recode(cc, paste(sort(labels), seq(noflevels[i]) - 1, sep = "=", collapse = ";"))
-                # }
-
                 attr(cc, "label") <- label
                 attr(cc, "labels") <- labels
                 class(cc) <- c("declared", class(cc))
             }
 
-            data[[i]] <- cc
+            if (!factor[i] || hastime[i]) {
+                data[[i]] <- cc
+            }
         }
     }
 
@@ -78,6 +73,7 @@
     if (any(factor | declared)) {
         for (i in which(factor | declared)) {
             if (factor[i]) {
+                fuzzy.cc[i] <- FALSE
                 categories[[columns[i]]] <- levels(data[, i])
                 # the data MUST begin with 0 and MUST be incremented by 1 for each level...!
                 data[, i] <- as.numeric(data[, i]) - 1

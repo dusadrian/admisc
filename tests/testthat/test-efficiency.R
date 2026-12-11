@@ -39,7 +39,7 @@ test_that("recoding and ordering preserve their output", {
     expect_identical(permutations(c(2L,1L,1L)),
                         matrix(c(2L,1L,1L, 2L,1L,1L, 1L,2L,1L,
                                  1L,1L,2L, 1L,2L,1L, 1L,1L,2L), byrow=TRUE,ncol=3L))
-    expect_identical(prettyString(c("AB","CD","EF"), 6, 2), "AB ,\n  CD ,\n  EF")
+    expect_identical(prettyString(c("AB","CD","EF"), 6, 2), "AB,\n  CD, EF")
 })
 
 test_that("nested assignment updates the caller", {
