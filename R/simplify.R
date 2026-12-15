@@ -46,13 +46,9 @@
         return(implicants)
     }
 
-    if (is.null(noflevels)) {
-        noflevels <- rep(2, ncol(implicants))
-    }
-
     qca_version <- tryCatch(
         if (requireNamespace("QCA", quietly = TRUE)) {
-            packageDescription("QCA")$Version
+            getNamespaceVersion("QCA")
         }
         else {
             NULL

@@ -146,7 +146,7 @@
             return(classify("", "admisc_simplify"))
         }
 
-        tlist <- list(expression = bl, snames = snames)
+        tlist <- list(expression = bl, snames = snames, retlist = TRUE)
 
         if (!is.null(noflevels)) {
             tlist$noflevels <- noflevels
@@ -158,10 +158,19 @@
             return(classify("", "admisc_simplify"))
         }
 
-        blocks <- lapply(seq_len(nrow(bl)), function(i) {
-            as.matrix(expand.grid(lapply(bl[i, ], function(x) asNumeric(splitstr(x)) + 1)))
-        })
-        expression <- do.call(rbind, blocks)
+        # Translation already separated the levels of each condition.
+        products <- unname(attr(bl, "retlist"))
+        values <- unlist(products, use.names = FALSE)
+        if (is.numeric(values) && length(values) == length(bl)) {
+            expression <- matrix(values + 1, nrow = nrow(bl), byrow = TRUE)
+        }
+        else {
+            blocks <- lapply(products, function(product) {
+                levels <- lapply(product, asNumeric)
+                as.matrix(expand.grid(levels, KEEP.OUT.ATTRS = FALSE)) + 1
+            })
+            expression <- do.call(rbind, blocks)
+        }
         colnames(expression) <- colnames(bl)
 
     }
