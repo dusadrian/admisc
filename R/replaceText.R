@@ -113,38 +113,66 @@ NULL
         }
 
         getPositions <- function(expression, x, y = NULL, protect = NULL) {
-            if (!length(x) || identical(x, "")) return(NULL)
-
-            occupied <- logical(nchar(expression[1L]))
-            if (length(protect)) {
-                for (span in protect) occupied[span$start:span$end] <- TRUE
+            if (!length(x) || identical(x, "")) {
+                return(NULL)
             }
-            positions <- list()
+
+            text <- expression[1L]
+            occupied <- logical(nchar(text))
+            for (i in seq_along(protect$start)) {
+                occupied[protect$start[i]:protect$end[i]] <- TRUE
+            }
+
+            width <- nchar(x)
+            literal <- width > 0L & !grepl("[+?()|^$\\\\]", x)
+            first <- last <- vector("list", length(x))
             for (i in seq_along(x)) {
-                escx <- gsub("([][{}*\\.])", "\\\\\\1", x[i])
-                starts <- as.integer(gregexpr(escx, expression[1L])[[1L]])
-                if (starts[1L] < 0L) next
-                ends <- starts + nchar(x[i]) - 1L
+                if (isTRUE(literal[i])) {
+                    starts <- as.integer(gregexpr(x[i], text, fixed = TRUE)[[1L]])
+                }
+                else {
+                    escx <- gsub("([][{}*\\.])", "\\\\\\1", x[i])
+                    starts <- as.integer(gregexpr(escx, text)[[1L]])
+                }
+                if (starts[1L] < 0L) {
+                    next
+                }
+
+                ends <- starts + width[i] - 1L
                 if (any(occupied)) {
-                    used <- c(0, cumsum(occupied))
-                    keep <- used[pmin(ends, length(occupied)) + 1L] == used[starts]
+                    used <- c(0L, cumsum(occupied))
+                    keep <- used[pmin.int(ends, length(occupied)) + 1L] == used[starts]
                     starts <- starts[keep]
                     ends <- ends[keep]
                 }
-                if (!length(starts)) next
+                if (!length(starts)) {
+                    next
+                }
 
                 # Adjacent matches of one target form one replacement span.
                 separate <- starts[-1L] > ends[-length(ends)] + 1L
-                starts <- starts[c(TRUE, separate)]
-                ends <- ends[c(separate, TRUE)]
-                for (j in seq_along(starts)) {
-                    occupied[starts[j]:ends[j]] <- TRUE
-                    positions[[length(positions) + 1L]] <- list(
-                        start = starts[j], end = ends[j], value = y[i]
-                    )
+                first[[i]] <- starts[c(TRUE, separate)]
+                last[[i]] <- ends[c(separate, TRUE)]
+                if (i < length(x)) {
+                    for (j in seq_along(first[[i]])) {
+                        occupied[first[[i]][j]:last[[i]][j]] <- TRUE
+                    }
                 }
             }
-            positions
+
+            starts <- unlist(first, use.names = FALSE)
+            if (!length(starts)) {
+                return(NULL)
+            }
+
+            counts <- lengths(first)
+            values <- NULL
+            if (!is.null(y)) {
+                matched <- which(counts > 0L)
+                values <- vapply(y[matched], identity, character(1))
+                values <- rep.int(values, counts[matched])
+            }
+            list(start = starts, end = unlist(last, use.names = FALSE), value = values)
         }
 
         posprotect <- NULL
@@ -172,14 +200,16 @@ NULL
         )
 
         if (length(positions)) {
-            starts <- vapply(positions, "[[", integer(1), "start")
-            spans <- positions[order(starts)]
+            index <- order(positions$start)
+            starts <- positions$start[index]
+            ends <- positions$end[index]
+            values <- positions$value[index]
             text <- paste(expression, collapse = "")
-            ends <- vapply(spans, "[[", integer(1), "end")
-            starts <- sort(starts)
             gaps <- substring(text, c(1L, ends + 1L), c(starts - 1L, nchar(text)))
-            values <- vapply(spans, "[[", character(1), "value")
-            expression <- paste0(c(rbind(gaps[-length(gaps)], values), tail(gaps, 1L)), collapse = "")
+            expression <- paste0(
+                c(rbind(gaps[-length(gaps)], values), gaps[length(gaps)]),
+                collapse = ""
+            )
         }
 
         return(expression)
