@@ -290,7 +290,9 @@ NULL
         seqfrom <- which(uniques == a)
         seqto <- which(uniques == b)
 
-        temp2 <- sort(unique(c(uniques, a, b)))
+        if (!length(seqfrom) || !length(seqto)) {
+            temp2 <- sort(unique(c(uniques, a, b)))
+        }
 
         if (length(seqfrom) == 0) {
             seqfrom <- which(uniques == temp2[which(temp2 == a) + 1])
@@ -305,6 +307,7 @@ NULL
         return(seq(seqfrom, seqto))
     }
 
+    index <- NULL
     if (is.null(cut)) {
         if (is.null(rules)) {
             stopError("At least one argument 'rules' or 'cut' should be provided.")
@@ -341,8 +344,6 @@ NULL
                 stopError("The number of labels should be equal to the number of recodings.")
             }
         }
-
-        temp <- rep(NA, length(x))
 
         elsecopy <- oldval == "else" & newval == "copy"
 
@@ -405,28 +406,56 @@ NULL
         from <- unlist(lapply(oldval, function(y) lapply(y, "[", 1)))
         to <- unlist(lapply(oldval, function(y) lapply(y, "[", 2)))
 
-        uniques <- if(is.factor(x)) levels(x) else sort(unique(x[!is.na(x)]))
-
-        recoded <- NULL
-        xisnumeric <- possibleNumeric(uniques)
-
-        if (xisnumeric) {
-            x <- asNumeric(x) # to be safe
-            uniques <- asNumeric(uniques)
+        # Increasing numeric ranges can be tested directly, even when their
+        # endpoints do not occur in the data.
+        ranges <- is.numeric(x) && !is.object(x) && is.null(dim(x)) &&
+            length(from) > 0L && !anyNA(to) && !any(elsecopy)
+        if (ranges) {
+            lower <- asNumeric(from)
+            upper <- asNumeric(to)
+            lower[from == "lo"] <- -Inf
+            upper[to == "hi"] <- Inf
+            ranges <- isTRUE(all(lower < upper))
         }
 
+        recoded <- NULL
+        if (!ranges) {
+            if (is.factor(x)) {
+                uniques <- levels(x)
+            }
+            else {
+                uniques <- sort(unique(x[!is.na(x)]))
+            }
 
-        index <- NULL
-        if (length(from) > 1L && length(uniques) < length(x) / 2 &&
-            !any(elsecopy) && is.null(dim(x)) && (is.factor(x) || !is.object(x))) {
-            observed <- unique(x)
-            index <- match(x, observed)
-            x <- observed
+            xisnumeric <- possibleNumeric(uniques)
+
+            if (xisnumeric) {
+                x <- asNumeric(x)
+                uniques <- asNumeric(uniques)
+            }
+        }
+
+        if (!any(elsecopy)) {
+            if (
+                !ranges && length(from) > 1L && length(uniques) < length(x) / 2 &&
+                is.null(dim(x)) && (is.factor(x) || !is.object(x))
+            ) {
+                observed <- unique(x)
+                index <- match(x, observed)
+                x <- observed
+            }
+
             temp <- rep(NA, length(x))
         }
 
         for (i in seq(length(from))) {
-            if (!is.na(to[i])) { # a range
+            if (ranges) {
+                rows <- which(x >= lower[i] & x <= upper[i])
+                if (length(rows)) {
+                    temp[rows] <- newval[i]
+                }
+            }
+            else if (!is.na(to[i])) { # a range
                 torecode <- getFromRange(from[i], to[i], uniques, xisnumeric)
                 if (!is.null(torecode)) {
                     vals <- uniques[torecode]
@@ -455,7 +484,13 @@ NULL
                 recoded <- c(recoded, from[i])
             }
         }
-        if (!is.null(index)) temp <- temp[index]
+
+        # Only the surviving rule values determine numeric conversion.
+        if (ranges && as.numeric.result && !as.factor.result && is.character(temp)) {
+            observed <- unique(temp)
+            index <- match(temp, observed)
+            temp <- observed
+        }
 
     }
     else {
@@ -603,5 +638,8 @@ NULL
         }
     }
 
+    if (!is.null(index)) {
+        temp <- temp[index]
+    }
     return(temp)
 }
