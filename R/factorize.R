@@ -151,11 +151,6 @@ function(input, snames = "", noflevels = NULL, pos = FALSE, ...) {
                 rowsf <- lapply(rowsf, setdiff, c2)
             }
 
-            rowsf1 <- lapply(rowsf[rowsf != ""], function(x) {
-                x <- x[order(match(gsub("[^A-Za-z]", "", x), snames))]
-                return(paste(x, collapse = collapse))
-            })
-
             rowsf <- sapply(rowsf, paste, collapse = collapse)
 
             # rowsf[rowsf == ""] <- 1
@@ -217,11 +212,16 @@ function(input, snames = "", noflevels = NULL, pos = FALSE, ...) {
                 valid <- which(rowSums(temp < 0) == 0L)
                 if (length(valid) > 1L) {
                     # Translated literals are level codes or comma-separated levels.
-                    projected <- as.data.frame(temp[valid, , drop = FALSE], stringsAsFactors = FALSE)
-                    key <- do.call(paste, c(unname(as.list(projected)), sep = "\r"))
+                    if (length(selected) == 1L) {
+                        key <- temp[valid, 1L]
+                    }
+                    else {
+                        projected <- lapply(seq_along(selected), function(j) temp[valid, j])
+                        key <- do.call(paste, c(projected, sep = "\r"))
+                    }
                     groups <- split(valid, match(key, unique(key)))
                     for (group in groups[lengths(groups) > 1L]) {
-                        rows <- seq_len(nrow(mat)) %in% group
+                        rows <- is.element(seq_len(nrow(mat)), group)
                         cfound <- TRUE
                         pasted <- pasteit(mat = mat,
                             comrows = rows,
@@ -262,17 +262,22 @@ function(input, snames = "", noflevels = NULL, pos = FALSE, ...) {
 
 
     `getSol` <- function(sol, pos = FALSE, noflevels = NULL, snames = "", mv = FALSE, collapse = "*", curly = FALSE) {
-        pospos <- FALSE
+        formatted <- new.env(parent = emptyenv())
 
-        sol <- lapply(unique(lapply(sol, sort)), function(x) {
-            x <- strsplit(gsub("@1 \\+ 1", "", x), split = "@")
+        sol <- lapply(sol, function(x) {
+            x <- strsplit(gsub("@1 \\+ 1", "", x), split = "@", fixed = TRUE)
             x <- lapply(x, function(x) {
-                x <- unlist(strsplit(x, split = "@"))
-                for (i in seq(length(x))) {
-                    xi <- unlist(strsplit(x[i], split = " \\+ "))
-                    
-                    for (j in seq(length(xi))) {
-                        xi[j] <- pasteit(translate(xi[j], snames = snames), snames = snames, mv = mv, collapse = collapse, curly = curly)
+                for (i in seq_along(x)) {
+                    xi <- strsplit(x[i], " + ", fixed = TRUE)[[1L]]
+                    for (j in seq_along(xi)) {
+                        term <- xi[j]
+                        if (is.null(formatted[[term]])) {
+                            formatted[[term]] <- pasteit(
+                                translate(term, snames = snames),
+                                snames = snames, mv = mv, collapse = collapse, curly = curly
+                            )
+                        }
+                        xi[j] <- formatted[[term]]
                     }
                     x[i] <- paste(xi, collapse = " + ")
                 }
@@ -378,7 +383,7 @@ function(input, snames = "", noflevels = NULL, pos = FALSE, ...) {
         collapse <- ifelse(any(nchar(snames) > 1) | mv | scollapse | grepl("[*]", x), "*", "")
 
         facts <- names(unlist(getFacts(mat = trexp, snames = snames, mv = mv, collapse = collapse, curly = curly)))
-        facts <- lapply(facts, function(x) unlist(strsplit(x, split = "[.]")))
+        facts <- strsplit(facts, ".", fixed = TRUE)
         facts <- unique(lapply(facts, sort))
 
         # return(list(sol = facts, pos = pos, noflevels = noflevels, snames = snames, mv = mv, collapse = collapse))
