@@ -114,18 +114,11 @@
             checkMV(expression, snames = snames, noflevels = noflevels) # , data = data)
         }
 
-        if (!grepl("[+]", expression) & grepl("[,]", expression)) {
+        if (!grepl("[+]", expression) && grepl(",", expression)) {
 
             if (multivalue) {
-                values <- squareBrackets(expression)
-                atvalues <- paste("@", seq(length(values)), sep = "")
-                for (i in seq(length(values))) {
-                    expression <- gsub(values[i], atvalues[i], expression)
-                }
-                expression <- gsub(",", "+", expression)
-                for (i in seq(length(values))) {
-                    expression <- gsub(atvalues[i], values[i], expression)
-                }
+                # Only commas after a closing bracket or parenthesis separate terms.
+                expression <- gsub("(\\]|\\}|\\))[[:space:]]*,", "\\1+", expression)
             }
             else {
                 oldway <- unlist(strsplit(gsub("[-|;|,|[:space:]]", "", expression), split = ""))
