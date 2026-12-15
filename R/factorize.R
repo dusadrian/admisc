@@ -14,7 +14,8 @@
 #' @param input A string representing a SOP expression, or a minimization
 #'   object of class `"qca"`.
 #' @param snames A string containing the sets' names, separated by commas.
-#' @param noflevels Numerical vector containing the number of levels for each set.
+#' @param noflevels A single number of levels shared by all sets, or a numeric
+#'   vector giving the number of levels for each set in `snames` order.
 #' @param pos Logical, if possible factorize using product(s) of sums.
 #' @param ... Other arguments (mainly for backwards compatibility).
 #'

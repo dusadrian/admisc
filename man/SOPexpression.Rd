@@ -37,7 +37,8 @@ translate(expression = "", snames = "", noflevels = NULL, data = NULL, ...)
   \item{data}{A dataset with binary cs, mv and fs data.}
   \item{separate}{Logical, perform computations on individual, separate paths.}
   \item{snames}{A string containing the sets' names, separated by commas.}
-  \item{noflevels}{Numerical vector containing the number of levels for each set.}
+  \item{noflevels}{A single number of levels shared by all sets, or a numeric
+        vector giving the number of levels for each set in \code{snames} order.}
   \item{partial}{Logical, perform a partial Quine expansion.}
   \item{implicants}{Logical, return an expanded matrix in the implicants space.}
   \item{keep.tilde}{Logical, preserves the tilde sign when coercing a factor level}
@@ -196,6 +197,9 @@ translate(C[1] + T[2] + T[1]*V[0] + C[0])
 
 # negation of multivalue sets requires the number of levels
 translate(~A[1] + ~B[0]*C[1], snames = c(A, B, C), noflevels = c(2, 2, 2))
+
+# Both sets have levels 0, 1 and 2, so ~B[1] selects levels 0 and 2.
+translate("~B[1]", snames = "A,B", noflevels = 3)
 
 # multiple values can be specified
 translate(C[1] + T[1,2] + T[1]*V[0] + C[0])

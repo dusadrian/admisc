@@ -169,7 +169,7 @@
         stopError("The input should be either a character expression or a matrix.")
     }
 
-    if (is.null(noflevels)) noflevels <- rep(2, ncol(expression))
+    noflevels <- levelsPerSet(noflevels, ncol(expression))
 
     # return(list(x = remred(expression), noflevels = noflevels, partial = partial))
     expression <- dnf(removeRedundantTerms(expression, 0), noflevels = noflevels, partial = partial)

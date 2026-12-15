@@ -19,7 +19,8 @@
 #'   \item{input}{A string representing a SOP expression, or a minimization
 #'         object of class \code{"QCA_min"}.}
 #'   \item{snames}{A string containing the sets' names, separated by commas.}
-#'   \item{noflevels}{Numerical vector containing the number of levels for each set.}
+#'   \item{noflevels}{A single number of levels shared by all sets, or a numeric
+#'         vector giving the number of levels for each set in \code{snames} order.}
 #'   \item{simplify}{Logical, allow users to choose between the raw negation or
 #'         its simplest form.}
 #'   \item{...}{Other arguments (mainly for backwards compatibility).}
@@ -188,6 +189,7 @@ NULL
 
     if (!identical(snames, "")) {
         snames <- splitstr(snames)
+        noflevels <- levelsPerSet(noflevels, length(snames))
         if (any(nchar(snames) > 1)) {
             star <- TRUE
         }

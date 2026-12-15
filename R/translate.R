@@ -192,9 +192,7 @@
         }
     }
     else {
-        if (is.character(noflevels)) {
-            noflevels <- splitstr(noflevels)
-        }
+        noflevels <- levelsPerSet(noflevels, length(snames))
     }
 
     # remove white space and any non-printable characters
@@ -532,4 +530,16 @@
 
     class(retmat) <- c("matrix", "admisc_translate")
     return(retmat)
+}
+
+levelsPerSet <- function(noflevels, nsets) {
+    if (is.character(noflevels)) {
+        noflevels <- splitstr(noflevels)
+    }
+
+    if (is.numeric(noflevels) && length(noflevels) == 1L && nsets > 1L) {
+        return(rep(noflevels, nsets))
+    }
+
+    return(noflevels)
 }

@@ -57,6 +57,7 @@
 
     if (!identical(snames, "")) {
         snames <- splitstr(snames)
+        noflevels <- levelsPerSet(noflevels, length(snames))
         if (any(nchar(snames) > 1)) {
             star <- TRUE
         }

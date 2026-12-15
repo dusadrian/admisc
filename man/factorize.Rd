@@ -12,7 +12,8 @@ object of class \code{"qca"}.}
 
 \item{snames}{A string containing the sets' names, separated by commas.}
 
-\item{noflevels}{Numerical vector containing the number of levels for each set.}
+\item{noflevels}{A single number of levels shared by all sets, or a numeric
+vector giving the number of levels for each set in \code{snames} order.}
 
 \item{pos}{Logical, if possible factorize using product(s) of sums.}
 
