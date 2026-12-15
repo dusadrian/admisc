@@ -3,13 +3,10 @@
     data <- as.data.frame(data)
 
     # Ordinary numeric columns need no common matrix representation.
-    if (all(vapply(data, function(x) is.numeric(x) && !is.object(x) &&
-            is.null(dim(x)) && length(x) > 0L, logical(1)))) {
-        return(unname(vapply(data, function(x) {
-            if (any(x %% 1 > 0, na.rm = TRUE)) return(2)
-            n <- if (anyNA(x)) length(unique(x)) else max(x) + 1
-            if (n == 1) 2 else as.double(n)
-        }, numeric(1))))
+    if (all(vapply(data, function(x) {
+        is.numeric(x) && !is.object(x) && is.null(dim(x)) && length(x) > 0L
+    }, logical(1)))) {
+        return(numericInfo(data)$noflevels)
     }
 
     pN <- sapply(data, possibleNumeric)
@@ -52,4 +49,25 @@
 
     noflevels[noflevels == 1] <- 2
     return(noflevels)
+}
+
+numericInfo <- function(data) {
+    data <- unclass(data)
+    fuzzy.cc <- logical(length(data))
+    noflevels <- rep(2, length(data))
+
+    for (i in seq_along(data)) {
+        x <- data[[i]]
+        if (is.double(x) && any(x %% 1 > 0, na.rm = TRUE)) {
+            fuzzy.cc[i] <- TRUE
+        }
+        else {
+            n <- if (anyNA(x)) length(unique(x)) else max(x) + 1
+            if (n != 1) {
+                noflevels[i] <- n
+            }
+        }
+    }
+
+    return(list(fuzzy.cc = fuzzy.cc, noflevels = noflevels))
 }

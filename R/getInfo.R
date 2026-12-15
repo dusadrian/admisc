@@ -19,6 +19,30 @@
         }
     })))
 
+    # Complete numeric columns without temporal codes need no recoding.
+    if (
+        !length(dc.code) && identical(class(data), "data.frame") &&
+        ncol(data) > 0L && nrow(data) > 0L &&
+        all(vapply(data, function(x) {
+            is.numeric(x) && is.null(attributes(x)) && !anyNA(x)
+        }, logical(1)))
+    ) {
+        info <- numericInfo(data)
+        flags <- logical(ncol(data))
+        names(flags) <- names(data)
+
+        return(list(
+            data = data,
+            fuzzy.cc = info$fuzzy.cc,
+            hastime = logical(ncol(data)),
+            factor = flags,
+            declared = flags,
+            categories = list(),
+            dc.code = dc.code,
+            noflevels = info$noflevels
+        ))
+    }
+
     fuzzy.cc <- logical(ncol(data))
     hastime <- logical(ncol(data))
     factor <- sapply(data, is.factor)

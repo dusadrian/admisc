@@ -11,10 +11,9 @@ function(expression = "", data = NULL, separate = FALSE, ...) { # na.rm = FALSE
     # expression <- funargs$expression
     expression <- recreate(substitute(expression))
 
-    syscalls <- as.character(sys.calls())
-    usingwith <- "admisc::using\\(|using\\(|with\\("
-
     if (is.null(data)) {
+        syscalls <- as.character(sys.calls())
+        usingwith <- "admisc::using\\(|using\\(|with\\("
         if (any(usingdata <- grepl(usingwith, syscalls))) {
             dataname <- unlist(strsplit(gsub(usingwith, "", syscalls), split = ","))[1]
             data <- eval.parent(parse(text = dataname, n = 1))
@@ -97,11 +96,20 @@ function(expression = "", data = NULL, separate = FALSE, ...) { # na.rm = FALSE
     retain <- apply(ppm, 2, function(x) any(x >= 0))
     pp <- lapply(pp, function(x) x[retain])
     ppm <- ppm[, retain, drop = FALSE]
-    data <- data[, retain, drop = FALSE]
 
-    infodata <- if (all(retain)) info else getInfo(data)
-
-    data <- infodata$data
+    if (all(retain)) {
+        data <- info$data
+    }
+    else if (
+        identical(class(data), "data.frame") &&
+        !length(info$dc.code) && !any(info$hastime)
+    ) {
+        data <- info$data[, retain, drop = FALSE]
+    }
+    else {
+        # Temporal codes can change when columns are dropped.
+        data <- getInfo(data[, retain, drop = FALSE])$data
+    }
 
     verify(data)
 
@@ -124,13 +132,24 @@ function(expression = "", data = NULL, separate = FALSE, ...) { # na.rm = FALSE
         term <- NULL
         for (j in seq_along(val)) {
             column <- data[[colnames(ppm)[x[j]]]]
-            if (!is.numeric(column) && possibleNumeric(column)) column <- asNumeric(column)
-            nao <- na.omit(column)
-            if (any(abs(nao - round(nao)) >= .Machine$double.eps^0.5)) {
+            if (!is.numeric(column) && possibleNumeric(column)) {
+                column <- asNumeric(column)
+            }
+
+            if (is.integer(column) && !is.object(column)) {
+                fuzzy <- FALSE
+            }
+            else {
+                nao <- na.omit(column)
+                fuzzy <- any(abs(nao - round(nao)) >= .Machine$double.eps^0.5)
+            }
+            if (fuzzy) {
                 if (length(val[[j]]) > 1L) {
                     stopError("Multiple values specified for fuzzy data.")
                 }
-                if (val[[j]] == 0) column <- 1 - column
+                if (val[[j]] == 0) {
+                    column <- 1 - column
+                }
                 column <- as.vector(column)
             } else {
                 column <- as.numeric(is.element(column, val[[j]]))

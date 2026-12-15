@@ -135,6 +135,10 @@ NULL
         return(x)
     }
 
+    if (isPrintableASCII(x)) {
+        return(suppressWarnings(as.numeric(x)))
+    }
+
     x <- gsub("\u00a0", " ", x) # multibyte space
 
     result <- rep(NA, length(x))
@@ -143,4 +147,9 @@ NULL
     result[!multibyte] <- suppressWarnings(as.numeric(x[!multibyte]))
     
     return(result)
+}
+
+isPrintableASCII <- function(x) {
+    is.character(x) && !is.object(x) &&
+        !any(grepl("[^ -~]", x, perl = TRUE, useBytes = TRUE))
 }

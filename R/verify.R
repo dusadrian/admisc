@@ -10,14 +10,17 @@
             # making sure it's not a temporal QCA column
             is_a_factor <- is.factor(x)
             is_a_declared <- inherits(x, "declared")
-            x <- setdiff(x, c("-", "dc", "?"))
+            # Matching numbers against text codes converts every distinct value to text.
+            if (!is.numeric(x) || is.object(x)) {
+                x <- setdiff(x, c("-", "dc", "?"))
+            }
             is_possible_numeric <- admisc::possibleNumeric(x)
 
             uncal <- mvuncal <- FALSE
 
             if (is_possible_numeric & !is_a_declared) {
                 y <- na.omit(admisc::asNumeric(x))
-                if (any(y > 1) & any(abs(y - round(y)) >= .Machine$double.eps^0.5)) {
+                if (any(y > 1) && any(abs(y - round(y)) >= .Machine$double.eps^0.5)) {
                     uncal <- TRUE
                 }
 

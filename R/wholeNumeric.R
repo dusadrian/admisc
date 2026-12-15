@@ -4,6 +4,16 @@
         return(Recall(unclass(x), each = each))
     }
 
+    if (!each && is.numeric(x) && !is.object(x)) {
+        if (anyNA(x)) {
+            x <- x[!is.na(x)]
+        }
+        if (!length(x)) {
+            return(FALSE)
+        }
+        return(is.integer(x) || all(abs(x - round(x)) < .Machine$double.eps^0.5))
+    }
+
     if (!each && !possibleNumeric(x)) {
         return(FALSE)
     }

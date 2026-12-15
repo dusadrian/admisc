@@ -46,6 +46,15 @@
         x <- as.character(x)
     }
 
+    if (isPrintableASCII(x)) {
+        result <- !is.na(suppressWarnings(as.numeric(x)))
+        result[nax] <- NA
+        if (each) {
+            return(result)
+        }
+        return(all(result, na.rm = TRUE))
+    }
+
     x <- gsub(
         "\u00a0", # multibyte space
         " ",
