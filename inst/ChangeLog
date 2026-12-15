@@ -1,5 +1,8 @@
 Version 0.43
     o Function recreate() now accepts a column-name mode
+    o Fixed bug in expand() affecting the use of curly brackets notations
+    o Multiple improvements in various functions, resulting in significant
+      speed increase and more consistent outputs
 
 Version 0.42
     o New function addCases() appends data frames with selectable variables
