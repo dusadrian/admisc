@@ -77,7 +77,14 @@
     newc <- c(newc, paste0(snames, "[0]"), paste0(snames, "[1]"))
     
     expression <- replaceText(expression, oldc, newc)
-    if (any(!is.element(squareBrackets(expression, outside = TRUE), snames))) {
+    products <- splitMVProducts(gsub("[[:space:]*]", "", expression))
+    if (is.null(products)) {
+        rnames <- squareBrackets(expression, outside = TRUE)
+    }
+    else {
+        rnames <- unlist(lapply(products, names))
+    }
+    if (any(!is.element(rnames, snames))) {
         stopError("Unkown condition(s) in the expression.", ... = ...)
     }
 
@@ -87,7 +94,17 @@
             noflevels[infodata$hastime] <- noflevels[infodata$hastime] - 1
         }
         
-        rnames <- colnames(validateNames(expression, snames = snames, data = data, .info = infodata))
+        # A repeated condition can cancel a product. Check the surviving
+        # conditions in the translated matrix in that case.
+        if (
+            is.null(products) || !is.data.frame(data) ||
+            !all(is.element(rnames, colnames(data))) ||
+            any(vapply(products, function(x) anyDuplicated(names(x)) > 0L, logical(1)))
+        ) {
+            rnames <- colnames(validateNames(
+                expression, snames = snames, data = data, .info = infodata
+            ))
+        }
         noflevels <- noflevels[match(rnames, colnames(data))]
         
         if (any(noflevels > 2)) {

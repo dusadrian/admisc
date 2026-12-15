@@ -16,43 +16,32 @@
         dots$categorical <- NULL
     }
 
-    # whatever it is outside the curly brackets must have the same length
-    # as the information inside the curly brackets
-    
-    # remove everything except snames' names and the round brackets
-    tempexpr <- gsub("[*|,|;|(|)]", "", expression)
-    pp <- trimstr(unlist(strsplit(tempexpr, split = "[+]")))
+    products <- NULL
+    if (isTRUE(dots$.returnProducts)) {
+        products <- splitMVProducts(expression, curly)
+    }
 
-    if (curly) {
-        insb <- curlyBrackets(gsub("[*|(|)]", "", expression))
-        tempexpr <- curlyBrackets(tempexpr, outside = TRUE)
-    }
-    else {
-        insb <- squareBrackets(gsub("[*|(|)]", "", expression))
-        tempexpr <- squareBrackets(tempexpr, outside = TRUE)
-    }
-    
-    if (length(insb) != length(tempexpr)) {
-        error <- TRUE
-        if (use.labels) {
-            tempexpr2 <- tempexpr[!is.element(tempexpr, names(unlist(unname(categories))))]
-            error <- length(insb) != length(tempexpr2)
+    if (is.null(products)) {
+        tempexpr <- gsub("[*|,|;|(|)]", "", expression)
+        brackets <- if (curly) curlyBrackets else squareBrackets
+        insb <- brackets(gsub("[*|(|)]", "", expression))
+        tempexpr <- brackets(tempexpr, outside = TRUE)
+
+        if (length(insb) != length(tempexpr)) {
+            error <- TRUE
+            if (use.labels) {
+                tempexpr2 <- tempexpr[!is.element(tempexpr, names(unlist(unname(categories))))]
+                error <- length(insb) != length(tempexpr2)
+            }
+
+            if (error) {
+                stopError("Incorrect expression, some set names do not have brackets.")
+            }
         }
-        
-        if (error) {
-            stopError("Incorrect expression, some set names do not have brackets.")
+
+        if (any(grepl("[a-zA-Z]", gsub("[,|;]", "", insb)))) {
+            stopError("Invalid [multi]values, levels should be numeric.")
         }
-    }
-    
-    if (any(grepl("[a-zA-Z]", gsub("[,|;]", "", insb)))) {
-        stopError("Invalid [multi]values, levels should be numeric.")
-    }
-    
-    if (curly) {
-        conds <- sort(unique(notilde(curlyBrackets(pp, outside = TRUE))))
-    }
-    else {
-        conds <- sort(unique(notilde(squareBrackets(pp, outside = TRUE))))
     }
     
     if (is.null(data)) {
@@ -73,13 +62,22 @@
                 stopError("Length of the set names differs from the length of the number of levels.")
             }
             
+            if (!is.null(products)) {
+                values <- unlist(products, recursive = FALSE)
+                tempexpr <- names(values)
+            }
+            positions <- match(notilde(tempexpr), snames)
             for (i in seq(length(tempexpr))) {
-                
-                if (!is.element(notilde(tempexpr[i]), snames)) {
-                    # print(list(expression, tempexpr, snames))
+                if (is.na(positions[i])) {
                     stopError(sprintf("Condition %s not present in the set names.", tempexpr[i]))
                 }
-                if (max(asNumeric(splitstr(insb[i]))) > noflevels[match(notilde(tempexpr[i]), snames)] - 1) {
+                if (is.null(products)) {
+                    levels <- asNumeric(splitstr(insb[i]))
+                }
+                else {
+                    levels <- values[[i]]
+                }
+                if (max(levels) > noflevels[positions[i]] - 1) {
                     stopError(sprintf("Levels outside the number of levels for condition %s.", tempexpr[i]))
                 }
             }
@@ -94,4 +92,25 @@
             categories = categories, .info = .info
         )
     }
+
+    invisible(products)
+}
+
+# Keep the signed names and numeric levels together through validation and
+# translation. Leave labels and irregular bracket syntax to the general parser.
+splitMVProducts <- function(expression, curly = FALSE) {
+    pp <- unlist(strsplit(expression, "+", fixed = TRUE), use.names = FALSE)
+    brackets <- if (curly) "\\{[0-9]+(,[0-9]+)*\\}" else "\\[[0-9]+(,[0-9]+)*\\]"
+    pattern <- paste0("^(~?[A-Za-z_][A-Za-z0-9_.]*", brackets, ")+$")
+    if (!length(pp) || !all(grepl(pattern, pp))) {
+        return(NULL)
+    }
+
+    parts <- strsplit(pp, if (curly) "[{}]" else "[][]")
+    lapply(parts, function(x) {
+        values <- strsplit(x[c(FALSE, TRUE)], ",", fixed = TRUE)
+        values <- lapply(values, as.numeric)
+        names(values) <- x[c(TRUE, FALSE)]
+        return(values)
+    })
 }

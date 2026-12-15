@@ -107,6 +107,26 @@
 
     if (!identical(snames, "")) {
         if (is.null(info) && !is.null(data)) info <- getInfo(data)
+
+        # QCA checks a single outcome several times during minimization.
+        # An exact binary set name needs no parsing or renaming.
+        if (
+            !length(dots) && is.null(noflevels) && length(expression) == 1L &&
+            is.null(attrs) && is.null(attributes(snames)) &&
+            is.element(expression, snames) && !anyDuplicated(snames) &&
+            all(grepl("^[A-Z]+$", snames, perl = TRUE)) &&
+            (is.null(data) || (
+                !any(info$factor | info$declared | info$hastime) &&
+                isTRUE(info$noflevels[match(expression, snames)] == 2)
+            ))
+        ) {
+            retmat <- matrix("-1", nrow = 1L, ncol = length(snames),
+                dimnames = list(expression, snames))
+            retmat[1L, expression] <- "1"
+            class(retmat) <- c("matrix", "admisc_translate")
+            return(retmat)
+        }
+
         checkValid(
             expression = expression,
             snames = snames,
@@ -233,20 +253,18 @@
     if (multivalue) {
         curly <- any(grepl("[{]", expression))
         expression <- gsub("[*]", "", expression)
-        # return(list(expression = expression, snames = snames, noflevels = noflevels, data = data, ... = ...))
         dots$.info <- info
-        do.call(checkMV, c(list(expression = expression, snames = snames,
+        dots$.returnProducts <- TRUE
+        products <- do.call(checkMV, c(list(expression = expression, snames = snames,
             noflevels = noflevels, data = data), dots))
 
-
-        # parse plus
-        pp <- unlist(strsplit(expression, split = "[+]"))
-
-        if (curly) {
-            conds <- sort(unique(notilde(curlyBrackets(pp, outside = TRUE))))
+        if (is.null(products)) {
+            pp <- unlist(strsplit(expression, split = "[+]"))
+            brackets <- if (curly) curlyBrackets else squareBrackets
+            conds <- sort(unique(notilde(brackets(pp, outside = TRUE))))
         }
         else {
-            conds <- sort(unique(notilde(squareBrackets(pp, outside = TRUE))))
+            conds <- sort(unique(notilde(unlist(lapply(products, names)))))
         }
 
         if (identical(snames, "")) {
@@ -286,15 +304,15 @@
             }
         }
 
-        retlist <- lapply(pp, function(x) {
-
-            if (curly) {
-                outx <- curlyBrackets(x, outside = TRUE)
-                inx <- lapply(curlyBrackets(x), splitstr)
+        terms <- if (is.null(products)) pp else products
+        retlist <- lapply(terms, function(x) {
+            if (is.null(products)) {
+                outx <- brackets(x, outside = TRUE)
+                inx <- lapply(brackets(x), splitstr)
             }
             else {
-                outx <- squareBrackets(x, outside = TRUE)
-                inx <- lapply(squareBrackets(x), splitstr)
+                outx <- names(x)
+                inx <- unname(x)
             }
 
             remtilde <- notilde(outx)
@@ -308,8 +326,8 @@
 
             empty <- FALSE
 
-            for (i in seq(length(conds))) {
-                if (is.element(conds[i], remtilde[dupnot])) { # that particular condition is duplicated
+            if (any(dupnot)) {
+                for (i in which(is.element(conds, remtilde[dupnot]))) {
 
                     wdup <- which(remtilde == conds[i])
                     inx[[wdup[1]]] <- intersect(inx[[wdup[1]]], inx[[wdup[2]]])
@@ -329,7 +347,7 @@
             ret <- as.list(rep(-1, length(conds)))
             names(ret) <- conds
 
-            ret[notilde(outx[!dupnot])] <- inx[!dupnot]
+            ret[remtilde[!dupnot]] <- inx[!dupnot]
 
             return(ret)
         })
@@ -338,15 +356,7 @@
 
         # this solves the bug related with the hypothetical and illogical:
         # simplify("A{1}*B{0}*B{1}", snames = LETTERS[1:2], noflevels = c(2,2))
-        retlist <- retlist[
-            !unlist(
-                lapply(
-                    retlist, function(x) {
-                        any(unlist(lapply(x, length)) == 0)
-                    }
-                )
-            )
-        ]
+        retlist <- retlist[vapply(retlist, function(x) all(lengths(x) > 0), logical(1))]
 
         if (length(retlist) == 0) {
             stopError("The result is an empty set.")
@@ -467,11 +477,14 @@
 
     retlist <- retlist[!unlist(lapply(retlist, function(x) all(unlist(x) < 0)))]
 
+    original.names <- !is.null(oldexp) && length(oldexp) == length(retlist)
     if (replaced) {
 
         for (i in seq(length(retlist))) {
             # snames is now snamesr
-            names(retlist)[i] <- replaceText(names(retlist)[i], snames, snameso)
+            if (!original.names) {
+                names(retlist)[i] <- replaceText(names(retlist)[i], snames, snameso)
+            }
             names(retlist[[i]]) <- snameso
         }
     }
@@ -490,20 +503,17 @@
         stopError("Impossible to translate an empty set.")
     }
 
-    if (coerced2mv) {
+    if (coerced2mv && !original.names) {
         for (i in seq(length(retlist))) {
             names(retlist)[i] <- replaceText(names(retlist)[i], oldc, newc)
+        }
+        rownames(retmat) <- names(retlist)
+    }
+
+    if (coerced2mv && any(grepl("[", colnames(retmat), fixed = TRUE))) {
+        for (i in seq_along(retlist)) {
             names(retlist[[i]]) <- replaceText(names(retlist[[i]]), oldc, newc)
         }
-
-        rownms <- rownames(retmat)
-
-        for (i in seq(nrow(retmat))) {
-            rownms[i] <- replaceText(rownms[i], oldc, newc)
-        }
-
-        rownames(retmat) <- rownms
-
         colnms <- colnames(retmat)
 
         for (i in seq(ncol(retmat))) {
@@ -515,7 +525,7 @@
 
 
 
-    if (!is.null(oldexp) && length(oldexp) == nrow(retmat)) {
+    if (original.names) {
         rownames(retmat) <- oldexp
         names(retlist) <- oldexp
     }
